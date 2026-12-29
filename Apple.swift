@@ -37,7 +37,7 @@ enum AppleDevice {
       return Device(
         id: "ios:" + identifier, state: paired ? "device" : "unauthorized",
         model: hw["marketingName"] as? String ?? family,
-        link: type == "wired" ? "iOS · USB" : "iOS", sourceName: name
+        link: type == "wired" ? "iOS · USB" : "iOS", udid: hw["udid"] as? String, sourceName: name
       )
     }
   }

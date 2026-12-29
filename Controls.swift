@@ -147,7 +147,9 @@ final class TouchView: NSView {
     guard let feed, feed.session.active, let model else { return false }
     if model.selected != feed.device { model.select(feed.device) }
     if feed.device.apple {
-      model.notify("iOS · Solo visualización. Usá los controles inferiores.")
+      if feed.appleInput.state == .ready { return true }
+      if feed.appleInput.state == .idle { feed.appleInput.toggle() }
+      model.notify("Conectando MiraTouch. Esperá el indicador de control activo.")
       return false
     }
     window?.makeFirstResponder(self)
@@ -156,7 +158,7 @@ final class TouchView: NSView {
   override func mouseDown(with event: NSEvent) {
     guard activate(), let feed else { return }
     let p = point(event)
-    down = (p, event.timestamp, feed.mode == "En vivo")
+    down = (p, event.timestamp, !feed.device.apple && feed.mode == "En vivo")
     if down?.live == true { feed.session.control.touch(0, p) }
   }
   override func mouseDragged(with event: NSEvent) {
@@ -165,7 +167,9 @@ final class TouchView: NSView {
   override func mouseUp(with event: NSEvent) {
     guard let down else { return }
     self.down = nil
-    if down.live {
+    if let feed, feed.device.apple {
+      feed.appleInput.gesture(down.point, point(event), seconds: event.timestamp - down.time)
+    } else if down.live {
       feed?.session.control.touch(1, point(event))
     } else {
       feed?.session.control.fallback(
@@ -177,7 +181,9 @@ final class TouchView: NSView {
     down = nil
   }
   override func rightMouseDown(with event: NSEvent) {
-    if activate() { feed?.session.control.key(4) }
+    if activate(), let feed {
+      if feed.device.apple { feed.appleInput.perform("home") } else { feed.session.control.key(4) }
+    }
   }
   override func scrollWheel(with event: NSEvent) {
     guard feed?.device.apple == false, feed?.mode == "En vivo" else { return }

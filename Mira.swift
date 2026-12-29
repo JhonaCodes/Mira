@@ -70,6 +70,9 @@ struct Dashboard: View {
           }
         }.padding(1)
       }
+      if let device = model.selected, device.apple, let feed = model.feeds[device.id] {
+        AppleInputButton(input: feed.appleInput)
+      }
       if model.list.contains(where: { !$0.apple && $0.ready }) {
         Toggle(isOn: $model.keepAwake) {
           VStack(alignment: .leading, spacing: 3) {
@@ -221,7 +224,7 @@ struct Dashboard: View {
                 .foregroundStyle(mint)
             }
           } else if model.grid && !model.list.isEmpty {
-            Text("Clic para tocar en Android · Doble clic en el título para ampliar").lineLimit(1)
+            Text("Clic para tocar · Doble clic en el título para ampliar").lineLimit(1)
             Spacer()
             Text("\(model.list.count) en cuadrícula").foregroundStyle(mint)
           } else if let d = model.selected, d.ready {

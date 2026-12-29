@@ -18,7 +18,7 @@ En Android, pulsa directamente sobre la imagen para enviar un toque. Mantén pul
 
 **Mantener encendido** está activado por defecto para las pantallas Android visibles. Mira solicita despertar la pantalla al iniciar la sesión y envía un evento sin carácter asignado cada cuatro segundos. Se detiene al desactivar el interruptor o cerrar la transmisión. No modifica el tiempo de bloqueo del sistema. Su eficacia depende de la versión de Android y de las políticas del equipo.
 
-En iPhone la barra permite girar, capturar y alternar la vista. La imagen de iOS no admite entrada táctil desde la Mac.
+En iPhone la barra permite girar, capturar y alternar la vista. Con MiraTouch preparado, la vista admite clic, pulsación larga y arrastre. El botón derecho envía Inicio.
 
 ## Instalación y Android
 
@@ -51,6 +51,19 @@ Instala y selecciona Xcode con las herramientas de línea de comandos. Conecta e
 Mira utiliza la entrada de pantalla USB de macOS para transmitir en vivo. Usa nombres diferentes si conectas varios dispositivos Apple. **Capturar** guarda el fotograma visible en PNG. Si no hay señal USB, Mira intenta usar capturas periódicas en los dispositivos compatibles con `device capture screenshot`.
 
 **Girar** solicita un cambio de orientación en iOS. El bloqueo de orientación y las apps que solo funcionan en vertical pueden impedir que la interfaz gire. Se han probado el visor USB, las capturas y el comando de rotación en un iPhone físico. El control del sensor y el explorador de archivos son exclusivos de Android.
+
+### Control opcional con MiraTouch
+
+MiraTouch es un auxiliar de pruebas de interfaz de Xcode para un dispositivo físico de desarrollo. La descarga de Mira no contiene una copia firmada del auxiliar. Si solo necesitas ver la pantalla, no hace falta instalarlo.
+
+1. Usa un iPhone propio conectado por USB con el modo desarrollador activo y Xcode configurado. Necesitas una identidad de desarrollo y un perfil comodín local válido que incluya el dispositivo. La preparación usa el equipo de firma del perfil compatible con vencimiento más lejano. No solicita perfiles nuevos.
+2. Instala `iproxy` con `brew install libusbmuxd` si no está disponible. Desde el código fuente de esta versión ejecuta `/usr/bin/python3 iOS/prepare.py UDID` con el identificador físico de Xcode. Repite la preparación si vence la firma o cambia el auxiliar.
+3. Desbloquea el teléfono, selecciónalo en Mira y pulsa **Activar control iOS**. Xcode instala e inicia MiraTouch-Runner. Espera a **Control iOS activo** antes de tocar. Si comienzas con un clic en la imagen, ese primer clic solo inicia la sesión.
+4. Pulsa el mismo botón para detener la sesión. No es necesario abrir el icono de MiraTouch-Runner en el teléfono. Puedes eliminarlo del iPhone si ya no vas a usar el control.
+
+Los gestos se envían al soltar el mouse y se procesan de uno en uno. Un nuevo gesto mientras se procesa el anterior se descarta. Esta vía no incluye escritura desde el teclado de la Mac ni gestos multitáctiles. Las pruebas de interfaz pueden tener latencia y algunas pantallas del sistema pueden restringirlas.
+
+El auxiliar y la configuración de firma se conservan en el soporte de aplicaciones local de Mira, fuera del repositorio. La sesión se comunica por USB mediante puertos de bucle local y un identificador aleatorio por sesión. Xcode puede generar registros y capturas temporales de prueba. No compartas esos registros ni los productos firmados.
 
 ## Compilación
 

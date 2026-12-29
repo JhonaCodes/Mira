@@ -2,6 +2,7 @@ import SwiftUI
 
 struct Device: Identifiable, Equatable {
   let id: String, state: String, model: String, link: String
+  var udid: String? = nil
   var sourceName: String? = nil
   var apple: Bool { id.hasPrefix("ios:") }
   var ready: Bool { state == "device" }
@@ -172,6 +173,7 @@ final class Model: ObservableObject {
 
   func reconnect() {
     guard let id = selected?.id else { return }
+    feeds[id]?.appleInput.stop()
     feeds.removeValue(forKey: id)?.session.stop()
     synchronize()
     updateSelection()
@@ -193,6 +195,7 @@ final class Model: ObservableObject {
   private func synchronize() {
     let wanted = list.filter { $0.ready && (grid || $0 == selected) }
     for (key, feed) in feeds where !wanted.contains(feed.device) {
+      feed.appleInput.stop()
       feed.session.stop()
       feeds.removeValue(forKey: key)
     }
@@ -206,8 +209,11 @@ final class Model: ObservableObject {
   func finish() {
     timer?.invalidate()
     awakeTimer?.invalidate()
-    feeds.values.forEach { $0.session.stop() }
-    _ = jobs.wait(timeout: .now() + 2)
+    feeds.values.forEach {
+      $0.appleInput.stop(waitFor: jobs)
+      $0.session.stop()
+    }
+    _ = jobs.wait(timeout: .now() + 3)
   }
   func notify(_ text: String, url: URL? = nil) {
     last = url
@@ -257,6 +263,7 @@ final class Model: ObservableObject {
 final class Feed: ObservableObject {
   let device: Device
   let session: Stream
+  let appleInput: AppleInput
   @Published var frame: CGImage?
   @Published var mode = ""
   var onChange: (() -> Void)?
@@ -275,6 +282,7 @@ final class Feed: ObservableObject {
   }
   init(_ device: Device, jobs: DispatchGroup) {
     self.device = device
+    self.appleInput = AppleInput(device)
     let session = Stream(device.id)
     self.session = session
     DispatchQueue.global(qos: .userInitiated).async(group: jobs) {
