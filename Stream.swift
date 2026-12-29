@@ -17,12 +17,32 @@ func process(_ args: [String]) -> Process {
   let p = Process()
   p.executableURL = URL(fileURLWithPath: adb ?? "/missing/adb")
   p.arguments = args
+  // Process normalizes arguments to decomposed Unicode on macOS. Rebuild
+  // non-ASCII arguments from octal bytes to preserve exact Android paths.
+  if let adb, args.contains(where: { !$0.utf8.allSatisfy { $0 < 128 } }) {
+    var encoded = [adb]
+    var script = ""
+    var invocation = "exec \"$1\""
+    for (index, arg) in args.enumerated() {
+      if arg.utf8.allSatisfy({ $0 < 128 }) {
+        encoded.append(arg)
+        invocation += " \"$" + "{\(encoded.count)}\""
+      } else {
+        let bytes = arg.utf8.map { String(format: "\\%03o", Int($0)) }.joined()
+        script += "a\(index)=$(printf '\(bytes)_')\n"
+        invocation += " \"$" + "{a\(index)%_}\""
+      }
+    }
+    p.executableURL = URL(fileURLWithPath: "/bin/sh")
+    p.arguments = ["-c", script + invocation, "mira"] + encoded
+  }
   p.standardError = FileHandle.nullDevice
   p.standardOutput = FileHandle.nullDevice
   return p
 }
-func run(_ args: [String]) -> Data? {
+func run(_ args: [String], executable: String? = nil) -> Data? {
   let p = process(args)
+  if let executable { p.executableURL = URL(fileURLWithPath: executable) }
   let pipe = Pipe()
   p.standardOutput = pipe
   do { try p.run() } catch { return nil }
@@ -38,7 +58,9 @@ func output(_ args: [String]) -> String? {
     in: .whitespacesAndNewlines)
 }
 func screenshot(_ id: String) -> Data? {
-  guard let data = run(["-s", id, "exec-out", "screencap", "-p"]),
+  guard
+    let data = id.hasPrefix("ios:")
+      ? AppleDevice.capture(id) : run(["-s", id, "exec-out", "screencap", "-p"]),
     data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]),
     CGImageSourceCreateWithData(data as CFData, nil).flatMap({
       CGImageSourceCreateImageAtIndex($0, 0, nil)

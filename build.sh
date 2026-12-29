@@ -15,13 +15,13 @@ cat > "$app/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>io.github.mira.androidviewer</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Mira</string>
-<key>CFBundleShortVersionString</key><string>1.0.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.1.0</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>CFBundleDevelopmentRegion</key><string>es</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-swiftc -target arm64-apple-macosx14.0 -O -whole-module-optimization -no-serialize-debugging-options -file-prefix-map "$PWD"=. -swift-version 5 Stream.swift Model.swift Mira.swift -o "$app/MacOS/Mira"
+swiftc -target arm64-apple-macosx14.0 -O -whole-module-optimization -file-prefix-map "$PWD"=. -swift-version 5 Apple.swift Files.swift Stream.swift Model.swift Mira.swift -o "$app/MacOS/Mira"
 strip -x "$app/MacOS/Mira"
 codesign --force --sign - "$temp/bundle"
 codesign --verify --strict "$temp/bundle"

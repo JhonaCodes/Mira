@@ -2,10 +2,14 @@ import SwiftUI
 
 struct Device: Identifiable, Equatable {
   let id: String, state: String, model: String, link: String
+  var apple: Bool { id.hasPrefix("ios:") }
   var ready: Bool { state == "device" }
   var hint: String {
     switch state {
-    case "unauthorized": return "Desbloqueá el dispositivo y aceptá la depuración USB."
+    case "unauthorized":
+      return apple
+        ? "Desbloqueá el iPhone y aceptá Confiar en esta Mac."
+        : "Desbloqueá el dispositivo y aceptá la depuración USB."
     case "device": return link
     default: return "Sin conexión. Volvé a conectar el dispositivo."
     }
@@ -37,6 +41,46 @@ func save(_ device: Device, to directory: URL = folder) throws -> URL {
   return url
 }
 
+enum Rotation {
+  static func current(_ dump: String) -> Int? {
+    for line in dump.split(separator: "\n") where line.contains("displayId=0,") {
+      if let range = line.range(of: "orientation="),
+        let digit = line[range.upperBound...].first?.wholeNumberValue, digit < 4
+      {
+        return digit
+      }
+    }
+    for line in dump.split(separator: "\n") where line.contains("SurfaceOrientation:") {
+      if let value = Int(line.split(separator: " ").last ?? ""), (0...3).contains(value) {
+        return value
+      }
+    }
+    return nil
+  }
+
+  static func apply(to id: String, automatic: Bool) -> String {
+    let shell = ["-s", id, "shell"]
+    let wm = shell + ["wm", "user-rotation"]
+    let failed = "Android no permitió cambiar la rotación"
+    if automatic {
+      guard output(wm + ["free"]) != nil, output(wm) == "free" else { return failed }
+      return "Rotación automática activada"
+    }
+    func orientation() -> Int? {
+      output(shell + ["dumpsys", "input"]).flatMap(current)
+    }
+    guard let angle = orientation() else { return "No se pudo leer la orientación del dispositivo" }
+    let target = (angle + 3) % 4
+    guard output(wm + ["lock", String(target)]) != nil else { return failed }
+    for _ in 0..<4 {
+      usleep(220000)
+      if orientation() == target { return "Giro de 90° · ⌘⇧T para volver al modo automático" }
+    }
+    return output(wm)?.hasPrefix("lock") == true
+      ? "Giro bloqueado por Android o la app · ⌘⇧T para modo automático" : failed
+  }
+}
+
 final class Model: ObservableObject {
   static let shared = Model()
   @Published var list = [Device]()
@@ -61,13 +105,14 @@ final class Model: ObservableObject {
     scanning = true
     DispatchQueue.global().async {
       let result = output(["devices", "-l"])
+      let phones = AppleDevice.devices()
       DispatchQueue.main.async {
         self.scanning = false
         self.issue =
           adb == nil
           ? "Instalá Android Platform Tools para usar ADB."
           : result == nil ? "ADB no responde. Reintentando…" : ""
-        let devices = Device.parse(result ?? "")
+        let devices = Device.parse(result ?? "") + phones
         if devices != self.list { self.list = devices }
         let current = devices.first { $0.id == self.selected?.id }
         let next = current ?? devices.first { $0.ready } ?? devices.first
@@ -91,14 +136,17 @@ final class Model: ObservableObject {
           if self.mode != label { self.mode = label }
         }
       }
-      do { try session.play { display($0, "En vivo") } } catch {
+      do {
+        if device.apple { throw Failure.stream }
+        try session.play { display($0, "En vivo") }
+      } catch {
         while session.active {
           autoreleasepool {
             if let data = screenshot(device.id),
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let img = CGImageSourceCreateImageAtIndex(source, 0, nil)
             {
-              display(img, "Vista lenta")
+              display(img, device.apple ? "Vista iOS" : "Vista lenta")
             } else {
               display(nil, "Sin señal")
             }
@@ -118,6 +166,22 @@ final class Model: ObservableObject {
     message = text
     DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
       if self.message == text && self.last == url { self.message = "" }
+    }
+  }
+  @Published var rotating = false
+  func rotate(automatic: Bool = false) {
+    guard let device = selected, device.ready, !rotating else { return }
+    rotating = true
+    DispatchQueue.global(qos: .userInitiated).async(group: jobs) {
+      let result =
+        device.apple
+        ? (AppleDevice.rotate(device.id)
+          ? "Giro solicitado a iOS" : "iOS no admite el giro en este dispositivo o versión")
+        : Rotation.apply(to: device.id, automatic: automatic)
+      DispatchQueue.main.async {
+        self.rotating = false
+        if self.selected?.id == device.id { self.notify(result) }
+      }
     }
   }
   func capture() {

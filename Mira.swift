@@ -5,6 +5,7 @@ let panel = Color(red: 0.098, green: 0.11, blue: 0.13)
 let muted = Color(white: 0.69)
 struct Dashboard: View {
   @ObservedObject var model: Model
+  @State private var browsing: Device?
   var sidebar: some View {
     VStack(alignment: .leading, spacing: 18) {
       HStack(spacing: 10) {
@@ -36,7 +37,9 @@ struct Dashboard: View {
                 VStack(alignment: .leading, spacing: 4) {
                   Text(d.model).font(.headline).lineLimit(1)
                   Text(
-                    d.ready ? d.id : d.state == "unauthorized" ? "Sin autorizar" : "Desconectado"
+                    d.ready
+                      ? (d.apple ? d.link : d.id)
+                      : d.state == "unauthorized" ? "Sin autorizar" : "Desconectado"
                   ).font(.system(size: 11, design: .monospaced)).foregroundStyle(muted).lineLimit(1)
                     .truncationMode(.middle)
                 }
@@ -52,6 +55,18 @@ struct Dashboard: View {
           }
         }.padding(1)
       }
+      if let device = model.selected, device.ready, !device.apple {
+        Button {
+          browsing = device
+        } label: {
+          HStack {
+            Image(systemName: "folder.badge.gearshape").foregroundStyle(mint)
+            Text("Archivos de Android")
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption)
+          }.padding(6).contentShape(Rectangle())
+        }.keyboardShortcut("e")
+      }
       Divider()
       Button {
         model.openFolder()
@@ -64,7 +79,9 @@ struct Dashboard: View {
         }
         .padding(6).contentShape(Rectangle())
       }.keyboardShortcut("o").help("Abrir Imágenes/Mira en Finder")
-    }.padding(17).frame(width: 238).background(panel)
+    }.padding(17).frame(width: 238).background(panel).sheet(item: $browsing) { device in
+      FilesView(device: device).buttonStyle(.automatic)
+    }
   }
   var header: some View {
     HStack(spacing: 14) {
@@ -77,6 +94,22 @@ struct Dashboard: View {
         }.foregroundStyle(model.mode == "En vivo" ? mint : .orange).fixedSize()
       }
       Spacer()
+      HStack(spacing: 8) {
+        Button {
+          model.rotate()
+        } label: {
+          Label("Girar", systemImage: "rotate.right").font(.headline).fixedSize().padding(6)
+        }.keyboardShortcut("t").help("Girar 90° en el dispositivo (⌘T)")
+        if model.selected?.apple != true {
+          Button {
+            model.rotate(automatic: true)
+          } label: {
+            Image(systemName: "lock.open.rotation").font(.title3).padding(6)
+          }.keyboardShortcut("t", modifiers: [.command, .shift])
+            .accessibilityLabel("Rotación automática").help(
+              "Activar rotación automática en Android (⌘⇧T)")
+        }
+      }.disabled(model.selected?.ready != true || model.rotating)
       Button {
         model.select(model.selected)
       } label: {
@@ -118,15 +151,18 @@ struct Dashboard: View {
           Image(systemName: "cable.connector").font(.system(size: 40)).foregroundStyle(mint)
           Text(
             model.mode == "Sin señal"
-              ? "Sin señal" : model.selected == nil ? "Conectá un Android" : "Revisá la conexión"
+              ? "Sin señal"
+              : model.selected == nil ? "Conectá un Android o iPhone" : "Revisá la conexión"
           ).font(.title2.bold())
           Text(
             !model.issue.isEmpty
               ? model.issue
               : model.mode == "Sin señal"
-                ? "Desbloqueá la pantalla o reconectá el cable."
+                ? (model.selected?.apple == true
+                  ? "Desbloqueá el iPhone, aceptá Confiar y comprobá el modo desarrollador y la compatibilidad de Xcode."
+                  : "Desbloqueá la pantalla o reconectá el cable.")
                 : model.selected?.hint
-                  ?? "Activá la depuración USB y autorizá esta Mac en el dispositivo."
+                  ?? "En Android, activá la depuración USB. En iPhone, desbloqueá y aceptá Confiar en esta Mac."
           ).foregroundStyle(muted).multilineTextAlignment(.center).frame(maxWidth: 310)
         }
       }
