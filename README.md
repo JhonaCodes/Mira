@@ -2,7 +2,15 @@
 
 # Mira
 
-Visor de Android y iPhone para macOS hecho en SwiftUI. Detecta los dispositivos disponibles mediante ADB y las herramientas de Xcode y muestra la pantalla del que elijas. Guarda capturas PNG a resolución original. No requiere Android Studio.
+Visor de Android y iPhone para macOS hecho en SwiftUI. Detecta los dispositivos disponibles mediante ADB y las herramientas de Xcode y muestra sus pantallas simultáneamente o de forma individual. Guarda capturas PNG a resolución original. No requiere Android Studio.
+
+## Cuadrícula
+
+Con varios equipos conectados, Mira abre una cuadrícula de celdas iguales. El número de filas y columnas se ajusta al tamaño de la ventana y al número de dispositivos. Cada pantalla mantiene su proporción original.
+
+- Un clic selecciona la pantalla que usarán los controles de captura, giro, archivos y reconexión. El borde verde indica la selección.
+- El doble clic o la barra lateral permiten ampliar una pantalla. Las demás transmisiones se detienen mientras están ocultas.
+- Pulsa **Cuadrícula** o **⌘G** para alternar entre ambas vistas. Si una pantalla aparece sin señal, comprueba que esté encendida y desbloqueada.
 
 ## Instalación y Android
 
@@ -12,6 +20,7 @@ Visor de Android y iPhone para macOS hecho en SwiftUI. Detecta los dispositivos 
 
 | Atajo | Acción |
 | --- | --- |
+| ⌘G | Alternar cuadrícula y pantalla individual |
 | ⌘T | Solicitar giro de 90° en el dispositivo seleccionado |
 | ⌘E | Explorar el almacenamiento compartido de Android |
 | ⌘⇧T | Activar la rotación automática de Android |

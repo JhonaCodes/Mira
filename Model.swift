@@ -101,7 +101,10 @@ final class Model: ObservableObject {
   @Published var scanning = false
   @Published var issue = ""
   @Published var last: URL?
-  private var stream: Stream?
+  @Published private(set) var grid = true
+  @Published private(set) var feeds = [String: Feed]()
+  private weak var selectedFeed: Feed?
+  private var initializedView = false
   private let jobs = DispatchGroup()
   private var timer: Timer?
   func start() {
@@ -123,55 +126,71 @@ final class Model: ObservableObject {
           ? "Instalá Android Platform Tools para usar ADB."
           : result == nil ? "ADB no responde. Reintentando…" : ""
         let devices = Device.parse(result ?? "") + phones
-        if devices != self.list { self.list = devices }
+        guard devices != self.list else { return }
+        self.list = devices
+        if !self.initializedView && !devices.isEmpty {
+          self.grid = devices.count > 1
+          self.initializedView = devices.count > 1
+        }
         let current = devices.first { $0.id == self.selected?.id }
         let next = current ?? devices.first { $0.ready } ?? devices.first
-        if next != self.selected { self.select(next) }
+        self.select(next)
       }
     }
   }
   func select(_ device: Device?) {
-    stream?.stop()
-    selected = device
-    frame = nil
-    mode = ""
-    guard let device, device.ready else { return }
-    let session = Stream(device.id)
-    stream = session
-    DispatchQueue.global(qos: .userInitiated).async(group: jobs) {
-      func display(_ image: CGImage?, _ label: String) {
-        DispatchQueue.main.async {
-          guard session.active else { return }
-          self.frame = image
-          if self.mode != label { self.mode = label }
-        }
-      }
-      do {
-        if device.apple {
-          try AppleScreen { display($0, "En vivo") }.play(device, session: session)
-          return
-        }
-        try session.play { display($0, "En vivo") }
-      } catch {
-        while session.active {
-          autoreleasepool {
-            if let data = screenshot(device.id),
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let img = CGImageSourceCreateImageAtIndex(source, 0, nil)
-            {
-              display(img, device.apple ? "Vista iOS" : "Vista lenta")
-            } else {
-              display(nil, "Sin señal")
-            }
-          }
-          usleep(450000)
-        }
-      }
+    if selected != device { selected = device }
+    synchronize()
+    updateSelection()
+  }
+
+  func toggleGrid() {
+    initializedView = true
+    grid.toggle()
+    synchronize()
+    updateSelection()
+  }
+
+  func focus(_ device: Device) {
+    initializedView = true
+    grid = false
+    select(device)
+  }
+
+  func reconnect() {
+    guard let id = selected?.id else { return }
+    feeds.removeValue(forKey: id)?.session.stop()
+    synchronize()
+    updateSelection()
+  }
+
+  private func updateSelection() {
+    selectedFeed?.onChange = nil
+    selectedFeed = selected.flatMap { feeds[$0.id] }
+    selectedFeed?.onChange = { [weak self] in self?.refresh() }
+    refresh()
+  }
+
+  private func refresh() {
+    if !grid { frame = selectedFeed?.frame } else if frame != nil { frame = nil }
+    let label = selectedFeed?.mode ?? ""
+    if mode != label { mode = label }
+  }
+
+  private func synchronize() {
+    let wanted = list.filter { $0.ready && (grid || $0 == selected) }
+    for (key, feed) in feeds where !wanted.contains(feed.device) {
+      feed.session.stop()
+      feeds.removeValue(forKey: key)
+    }
+    for device in wanted where feeds[device.id] == nil {
+      feeds[device.id] = Feed(device, jobs: jobs)
     }
   }
+
   func finish() {
     timer?.invalidate()
-    stream?.stop()
+    feeds.values.forEach { $0.session.stop() }
     _ = jobs.wait(timeout: .now() + 2)
   }
   func notify(_ text: String, url: URL? = nil) {
@@ -199,7 +218,7 @@ final class Model: ObservableObject {
   }
   func capture() {
     guard let device = selected, device.ready, !busy else { return }
-    let image = frame
+    let image = selectedFeed?.frame
     busy = true
     DispatchQueue.global().async(group: jobs) {
       let saved = try? save(device, frame: image)
@@ -216,5 +235,55 @@ final class Model: ObservableObject {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       if !NSWorkspace.shared.open(folder) { notify("No se pudo abrir la carpeta") }
     } catch { notify("Sin acceso a Imágenes/Mira") }
+  }
+}
+
+final class Feed: ObservableObject {
+  let device: Device
+  let session: Stream
+  @Published var frame: CGImage?
+  @Published var mode = ""
+  var onChange: (() -> Void)?
+  init(_ device: Device, jobs: DispatchGroup) {
+    self.device = device
+    let session = Stream(device.id)
+    self.session = session
+    DispatchQueue.global(qos: .userInitiated).async(group: jobs) {
+      func display(_ image: CGImage?, _ label: String) {
+        DispatchQueue.main.async {
+          guard session.active else { return }
+          self.frame = image
+          if self.mode != label { self.mode = label }
+          self.onChange?()
+        }
+      }
+      while session.active {
+        do {
+          if device.apple {
+            try AppleScreen { display($0, "En vivo") }.play(device, session: session)
+            return
+          }
+          try session.play { display($0, "En vivo") }
+          return
+        } catch {}
+        // Keep the other feeds running while a USB screen wakes or reconnects.
+        let retryUSB = device.apple && device.link.contains("USB")
+        let retryAt = ProcessInfo.processInfo.systemUptime + 5
+        while session.active {
+          autoreleasepool {
+            if let data = screenshot(device.id),
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let img = CGImageSourceCreateImageAtIndex(source, 0, nil)
+            {
+              display(img, device.apple ? "Vista iOS" : "Vista lenta")
+            } else {
+              display(nil, "Sin señal")
+            }
+          }
+          if retryUSB && ProcessInfo.processInfo.systemUptime >= retryAt { break }
+          usleep(450000)
+        }
+      }
+    }
   }
 }

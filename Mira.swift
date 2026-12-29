@@ -13,6 +13,21 @@ struct Dashboard: View {
           .foregroundStyle(mint)
         Text("Mira").font(.system(size: 23, weight: .bold, design: .rounded))
       }.padding(.vertical, 6)
+      Button {
+        model.toggleGrid()
+      } label: {
+        HStack {
+          Image(systemName: "square.grid.2x2.fill")
+          Text("Cuadrícula").fontWeight(.medium)
+          Spacer()
+          Text("⌘G").font(.caption)
+        }.padding(11).foregroundStyle(model.grid ? mint : muted)
+          .background(
+            model.grid ? mint.opacity(0.12) : .white.opacity(0.04),
+            in: RoundedRectangle(cornerRadius: 10)
+          )
+          .contentShape(Rectangle())
+      }.keyboardShortcut("g").help("Alternar entre cuadrícula y pantalla individual")
       HStack {
         Text("DISPOSITIVOS").tracking(1.3).font(.system(size: 10, weight: .bold))
         Text("\(model.list.count)").font(.caption.bold()).padding(.horizontal, 6).background(
@@ -30,7 +45,7 @@ struct Dashboard: View {
           ForEach(model.list) { d in
             let chosen = model.selected == d
             Button {
-              model.select(d)
+              model.focus(d)
             } label: {
               HStack(spacing: 10) {
                 Image(systemName: d.model.hasPrefix("TB") ? "ipad" : "iphone").font(.title2)
@@ -111,7 +126,7 @@ struct Dashboard: View {
         }
       }.disabled(model.selected?.ready != true || model.rotating)
       Button {
-        model.select(model.selected)
+        model.reconnect()
       } label: {
         Image(systemName: "arrow.triangle.2.circlepath").font(.title3).padding(6)
       }.keyboardShortcut("r").help("Reconectar video").disabled(model.selected?.ready != true)
@@ -175,7 +190,11 @@ struct Dashboard: View {
       VStack(spacing: 0) {
         header
         Divider()
-        viewer
+        if model.grid && !model.list.isEmpty {
+          Wall(model: model)
+        } else {
+          viewer
+        }
         Divider()
         HStack(spacing: 9) {
           if !model.message.isEmpty {
@@ -184,8 +203,12 @@ struct Dashboard: View {
               Button("Ver en Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                 .foregroundStyle(mint)
             }
+          } else if model.grid && !model.list.isEmpty {
+            Text("Clic para seleccionar · Doble clic para ampliar").lineLimit(1)
+            Spacer()
+            Text("\(model.list.count) en cuadrícula").foregroundStyle(mint)
           } else if let d = model.selected, d.ready {
-            Image(systemName: d.link == "USB" ? "cable.connector" : "network")
+            Image(systemName: d.link.contains("USB") ? "cable.connector" : "network")
             Text(d.link)
             if let frame = model.frame { Text("·  Vista de \(frame.width) × \(frame.height) px") }
             Spacer()
