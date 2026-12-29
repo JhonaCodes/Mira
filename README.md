@@ -8,9 +8,17 @@ Visor de Android y iPhone para macOS hecho en SwiftUI. Detecta los dispositivos 
 
 Con varios equipos conectados, Mira abre una cuadrícula de celdas iguales. El número de filas y columnas se ajusta al tamaño de la ventana y al número de dispositivos. Cada pantalla mantiene su proporción original.
 
-- Un clic selecciona la pantalla que usarán los controles de captura, giro, archivos y reconexión. El borde verde indica la selección.
-- El doble clic o la barra lateral permiten ampliar una pantalla. Las demás transmisiones se detienen mientras están ocultas.
+- Un clic en el título selecciona la pantalla que usarán los controles de captura, giro, archivos y reconexión. El borde verde indica la selección.
+- El doble clic en el título o la barra lateral permiten ampliar una pantalla. Las demás transmisiones se detienen mientras están ocultas.
 - Pulsa **Cuadrícula** o **⌘G** para alternar entre ambas vistas. Si una pantalla aparece sin señal, comprueba que esté encendida y desbloqueada.
+
+## Controles
+
+En Android, pulsa directamente sobre la imagen para enviar un toque. Mantén pulsado para una pulsación larga y arrastra para deslizar. En vivo también puedes usar la rueda y escribir texto compatible con el teclado después de hacer clic en la pantalla. El clic derecho envía Atrás. La barra debajo de cada Android ofrece **Atrás**, **Inicio** y **Recientes**. El modo quiosco y las políticas del dispositivo pueden limitar esas acciones.
+
+**Mantener encendido** está activado por defecto para las pantallas Android visibles. Mira solicita despertar la pantalla al iniciar la sesión y envía un evento sin carácter asignado cada cuatro segundos. Se detiene al desactivar el interruptor o cerrar la transmisión. No modifica el tiempo de bloqueo del sistema. Su eficacia depende de la versión de Android y de las políticas del equipo.
+
+En iPhone la barra permite girar, capturar y alternar la vista. La imagen de iOS no admite entrada táctil desde la Mac.
 
 ## Instalación y Android
 

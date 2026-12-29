@@ -158,7 +158,11 @@ final class Stream {
   private let lock = NSLock()
   private var stopped = false
   var active: Bool { lock.withLock { !stopped } }
-  init(_ id: String) { self.id = id }
+  let control: Control
+  init(_ id: String) {
+    self.id = id
+    control = Control(id)
+  }
   func stop() { lock.withLock { stopped = true } }
   func read(_ fd: Int32, _ count: Int) throws -> [UInt8] {
     var data = [UInt8](repeating: 0, count: count)
@@ -190,8 +194,9 @@ final class Stream {
     let p = process(
       prefix + [
         "shell", "CLASSPATH=" + path, "app_process", "/", "com.genymobile.scrcpy.Server", "4.1",
-        "scid=" + tag, "tunnel_forward=true", "audio=false", "control=false",
-        "send_device_meta=false", "send_stream_meta=false", "send_dummy_byte=false",
+        "scid=" + tag, "tunnel_forward=true", "audio=false", "control=true",
+        "clipboard_autosync=false", "power_on=false",
+        "send_device_meta=false", "send_stream_meta=false", "send_dummy_byte=true",
         "cleanup=false", "max_fps=30", "max_size=1600",
       ])
     try p.run()
@@ -216,7 +221,24 @@ final class Stream {
             }
           }) == 0
       else { continue }
-      guard var header = try? read(fd, 12) else { continue }
+      guard (try? read(fd, 1)) == [0] else { continue }
+      let channel = socket(AF_INET, SOCK_STREAM, 0)
+      guard channel >= 0 else { throw Failure.stream }
+      defer {
+        control.detach()
+        close(channel)
+      }
+      guard
+        withUnsafePointer(
+          to: &addr,
+          { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+              Darwin.connect(channel, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+          }) == 0
+      else { throw Failure.stream }
+      control.attach(channel)
+      var header = try read(fd, 12)
       while active {
         let n = header.suffix(4).reduce(0) { $0 * 256 + Int($1) }
         guard n > 0 && n < 16_000_000 else { throw Failure.stream }

@@ -19,7 +19,7 @@ struct EqualGrid {
       let w = max(1, (size.width - spacing * CGFloat(c - 1)) / CGFloat(c))
       let h = max(1, (size.height - spacing * CGFloat(r - 1)) / CGFloat(r))
       let empty = CGFloat(c * r - n) / CGFloat(n)
-      let shape = abs(log(w / max(1, h - 36) / 0.72))
+      let shape = abs(log(w / max(1, h - 70) / 0.72))
       let score = shape + empty * 1.75
       if score < best {
         best = score
@@ -52,7 +52,7 @@ struct Wall: View {
           Group {
             if let feed = model.feeds[device.id] {
               LiveTile(
-                feed: feed, selected: model.selected == device,
+                feed: feed, model: model, selected: model.selected == device,
                 compact: grid.height < 155 || grid.width < 145)
             } else {
               VStack(spacing: 6) {
@@ -72,8 +72,7 @@ struct Wall: View {
               lineWidth: model.selected == device ? 2 : 1)
           )
           .contentShape(Rectangle())
-          .onTapGesture(count: 2) { model.focus(device) }
-          .onTapGesture { model.select(device) }
+
           .accessibilityElement(children: .contain)
           .accessibilityAction(named: "Ampliar") { model.focus(device) }
           .position(grid.center(index, count: devices.count))
@@ -85,6 +84,7 @@ struct Wall: View {
 
 struct LiveTile: View {
   @ObservedObject var feed: Feed
+  let model: Model
   let selected: Bool
   let compact: Bool
   var body: some View {
@@ -102,11 +102,18 @@ struct LiveTile: View {
             EmptyView()
           }.foregroundStyle(muted)
         }
+        Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption2).foregroundStyle(
+          muted)
       }.padding(.horizontal, compact ? 6 : 12).frame(height: compact ? 22 : 35)
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { model.focus(feed.device) }
+        .onTapGesture { model.select(feed.device) }
+        .help("Clic para seleccionar · Doble clic para ampliar")
       ZStack {
-        Color.black.opacity(0.74)
+        Color.black.opacity(0.74).onTapGesture { model.select(feed.device) }
         if let frame = feed.frame {
           Image(decorative: frame, scale: 1).resizable().scaledToFit()
+            .overlay { TouchSurface(feed: feed, frame: frame, model: model) }
             .accessibilityLabel("Pantalla de \(frame.width) × \(frame.height)")
         } else if feed.mode.isEmpty {
           ProgressView().controlSize(.small)
@@ -114,6 +121,7 @@ struct LiveTile: View {
           Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
         }
       }.frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+      DeviceBar(feed: feed, model: model)
     }
   }
 }

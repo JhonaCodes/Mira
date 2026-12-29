@@ -107,8 +107,21 @@ final class Model: ObservableObject {
   private var initializedView = false
   private let jobs = DispatchGroup()
   private var timer: Timer?
+  private var awakeTimer: Timer?
+  @Published var keepAwake = !UserDefaults.standard.bool(forKey: "allowAndroidSleep") {
+    didSet {
+      UserDefaults.standard.set(!keepAwake, forKey: "allowAndroidSleep")
+      if keepAwake { for feed in feeds.values { feed.beat(wake: true) } }
+    }
+  }
   func start() {
     AppleScreen.enable()
+    let beat = Timer(timeInterval: 4, repeats: true) { [weak self] _ in
+      guard let self, self.keepAwake else { return }
+      for feed in self.feeds.values { feed.beat(wake: false) }
+    }
+    RunLoop.main.add(beat, forMode: .common)
+    awakeTimer = beat
     scan()
     timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.scan()
     }
@@ -184,12 +197,15 @@ final class Model: ObservableObject {
       feeds.removeValue(forKey: key)
     }
     for device in wanted where feeds[device.id] == nil {
-      feeds[device.id] = Feed(device, jobs: jobs)
+      let feed = Feed(device, jobs: jobs)
+      feeds[device.id] = feed
+      if keepAwake { feed.beat(wake: true) }
     }
   }
 
   func finish() {
     timer?.invalidate()
+    awakeTimer?.invalidate()
     feeds.values.forEach { $0.session.stop() }
     _ = jobs.wait(timeout: .now() + 2)
   }
@@ -244,6 +260,19 @@ final class Feed: ObservableObject {
   @Published var frame: CGImage?
   @Published var mode = ""
   var onChange: (() -> Void)?
+  private var sendingActivity = false
+  // KEYCODE_UNKNOWN has no assigned navigation or text action. Keep the
+  // session active without writing system settings or dismissing keyguard.
+  func beat(wake: Bool) {
+    guard !device.apple, session.active, !sendingActivity else { return }
+    sendingActivity = true
+    let args = ["-s", device.id, "shell", "input", "keyevent"] + (wake ? ["224", "0"] : ["0"])
+    DispatchQueue.global(qos: .utility).async { [weak self] in
+      guard let self, self.session.active else { return }
+      _ = run(args)
+      DispatchQueue.main.async { self.sendingActivity = false }
+    }
+  }
   init(_ device: Device, jobs: DispatchGroup) {
     self.device = device
     let session = Stream(device.id)

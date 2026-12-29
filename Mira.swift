@@ -70,6 +70,15 @@ struct Dashboard: View {
           }
         }.padding(1)
       }
+      if model.list.contains(where: { !$0.apple && $0.ready }) {
+        Toggle(isOn: $model.keepAwake) {
+          VStack(alignment: .leading, spacing: 3) {
+            Text("Mantener encendido").font(.system(size: 12, weight: .medium))
+            Text("Android en pantalla").font(.caption).foregroundStyle(muted)
+          }
+        }.toggleStyle(.switch).controlSize(.small).tint(mint).padding(.horizontal, 5)
+          .help("Evita el reposo por inactividad mientras Mira muestra el dispositivo.")
+      }
       if let device = model.selected, device.ready, !device.apple {
         Button {
           browsing = device
@@ -153,6 +162,11 @@ struct Dashboard: View {
       }
       if let frame = model.frame {
         Image(decorative: frame, scale: 1).resizable().scaledToFit()
+          .overlay {
+            if let id = model.selected?.id, let feed = model.feeds[id] {
+              TouchSurface(feed: feed, frame: frame, model: model)
+            }
+          }
           .padding(5).background(.black, in: RoundedRectangle(cornerRadius: 9))
           .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.22)))
           .shadow(color: .black.opacity(0.45), radius: 14, y: 6).padding(22)
@@ -194,6 +208,9 @@ struct Dashboard: View {
           Wall(model: model)
         } else {
           viewer
+          if let id = model.selected?.id, let feed = model.feeds[id] {
+            DeviceBar(feed: feed, model: model).padding(.bottom, 6)
+          }
         }
         Divider()
         HStack(spacing: 9) {
@@ -204,7 +221,7 @@ struct Dashboard: View {
                 .foregroundStyle(mint)
             }
           } else if model.grid && !model.list.isEmpty {
-            Text("Clic para seleccionar · Doble clic para ampliar").lineLimit(1)
+            Text("Clic para tocar en Android · Doble clic en el título para ampliar").lineLimit(1)
             Spacer()
             Text("\(model.list.count) en cuadrícula").foregroundStyle(mint)
           } else if let d = model.selected, d.ready {
