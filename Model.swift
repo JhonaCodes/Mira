@@ -2,6 +2,7 @@ import SwiftUI
 
 struct Device: Identifiable, Equatable {
   let id: String, state: String, model: String, link: String
+  var sourceName: String? = nil
   var apple: Bool { id.hasPrefix("ios:") }
   var ready: Bool { state == "device" }
   var hint: String {
@@ -29,8 +30,16 @@ struct Device: Identifiable, Equatable {
   }
 }
 let folder = home.appendingPathComponent("Pictures/Mira", isDirectory: true)
-func save(_ device: Device, to directory: URL = folder) throws -> URL {
-  guard let data = screenshot(device.id) else { throw Failure.stream }
+func save(_ device: Device, to directory: URL = folder, frame: CGImage? = nil) throws -> URL {
+  let data: Data
+  if device.apple, let frame {
+    guard let png = NSBitmapImageRep(cgImage: frame).representation(using: .png, properties: [:])
+    else { throw Failure.stream }
+    data = png
+  } else {
+    guard let shot = screenshot(device.id) else { throw Failure.stream }
+    data = shot
+  }
   try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
   let date = DateFormatter()
   date.dateFormat = "yyyy-MM-dd HH.mm.ss.SSS"
@@ -96,6 +105,7 @@ final class Model: ObservableObject {
   private let jobs = DispatchGroup()
   private var timer: Timer?
   func start() {
+    AppleScreen.enable()
     scan()
     timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.scan()
     }
@@ -137,7 +147,10 @@ final class Model: ObservableObject {
         }
       }
       do {
-        if device.apple { throw Failure.stream }
+        if device.apple {
+          try AppleScreen { display($0, "En vivo") }.play(device, session: session)
+          return
+        }
         try session.play { display($0, "En vivo") }
       } catch {
         while session.active {
@@ -186,9 +199,10 @@ final class Model: ObservableObject {
   }
   func capture() {
     guard let device = selected, device.ready, !busy else { return }
+    let image = frame
     busy = true
     DispatchQueue.global().async(group: jobs) {
-      let saved = try? save(device)
+      let saved = try? save(device, frame: image)
       DispatchQueue.main.async {
         self.busy = false
         self.notify(

@@ -122,7 +122,7 @@ struct Dashboard: View {
           .foregroundStyle(.black).padding(.horizontal, 16).padding(.vertical, 10).background(
             mint, in: Capsule())
       }.keyboardShortcut("s").disabled(model.selected?.ready != true || model.busy).help(
-        "Guardar PNG a resolución original (⌘S)")
+        "Guardar captura PNG (⌘S)")
     }.padding(.horizontal, 22).frame(height: 70)
   }
   var viewer: some View {
@@ -189,7 +189,7 @@ struct Dashboard: View {
             Text(d.link)
             if let frame = model.frame { Text("·  Vista de \(frame.width) × \(frame.height) px") }
             Spacer()
-            Text("PNG original   ⌘S")
+            Text(d.apple ? "PNG de pantalla   ⌘S" : "PNG original   ⌘S")
           } else {
             Text("Detección automática")
           }

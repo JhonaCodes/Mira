@@ -15,9 +15,10 @@ cat > "$app/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>io.github.mira.androidviewer</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Mira</string>
-<key>CFBundleShortVersionString</key><string>1.1.0</string>
-<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleShortVersionString</key><string>1.1.1</string>
+<key>CFBundleVersion</key><string>3</string>
 <key>CFBundleDevelopmentRegion</key><string>es</string>
+<key>NSCameraUsageDescription</key><string>Mira usa la entrada de pantalla USB para mostrar el iPhone o iPad seleccionado.</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

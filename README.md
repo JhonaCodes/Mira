@@ -27,11 +27,13 @@ Abre **Archivos de Android** y entra en una carpeta con doble clic o con **Abrir
 
 El explorador usa el almacenamiento compartido accesible por ADB y requiere que Android admita `find -printf`. Las carpetas privadas o restringidas pueden resultar inaccesibles. El explorador no modifica los originales.
 
-## iPhone y iPad (experimental)
+## iPhone y iPad
 
-Se necesita Xcode instalado y seleccionado, con una versión de `devicectl` que incluya `device capture screenshot` y `device orientation rotate`. Conecta el teléfono, desbloquéalo y acepta confiar en la Mac. Puede requerir el modo desarrollador. Selecciónalo en la barra lateral.
+Instala y selecciona Xcode con las herramientas de línea de comandos. Conecta el dispositivo por USB, desbloquéalo, acepta confiar en la Mac y selecciónalo en la barra lateral. El giro requiere una versión de `devicectl` que admita `device orientation rotate` y puede requerir el modo desarrollador.
 
-La vista de iOS utiliza capturas PNG periódicas y tiene una frecuencia menor que la transmisión de Android. El botón **Girar** envía una solicitud al dispositivo. Su disponibilidad depende del modelo, la versión del sistema y la aplicación activa. El control del sensor y el explorador de archivos son exclusivos de Android. El soporte de iOS aún requiere validación en hardware real.
+Mira utiliza la entrada de pantalla USB de macOS para transmitir en vivo. Usa nombres diferentes si conectas varios dispositivos Apple. **Capturar** guarda el fotograma visible en PNG. Si no hay señal USB, Mira intenta usar capturas periódicas en los dispositivos compatibles con `device capture screenshot`.
+
+**Girar** solicita un cambio de orientación en iOS. El bloqueo de orientación y las apps que solo funcionan en vertical pueden impedir que la interfaz gire. Se han probado el visor USB, las capturas y el comando de rotación en un iPhone físico. El control del sensor y el explorador de archivos son exclusivos de Android.
 
 ## Compilación
 
@@ -39,4 +41,4 @@ Con Xcode y las herramientas de línea de comandos instaladas, ejecuta `./build.
 
 ## Privacidad
 
-El video se procesa en la Mac. Mira no incorpora telemetría. Muestra los identificadores de los dispositivos en el panel y usa el modelo y la fecha para nombrar las capturas. En iOS se elimina el PNG temporal después de leerlo. Para transmitir en Android, copia temporalmente el servidor de scrcpy al dispositivo y usa una conexión local mediante ADB. Al cerrar la sesión intenta retirar el archivo y la redirección de puerto.
+El video se procesa en la Mac. Mira no incorpora telemetría. Muestra los identificadores de los dispositivos en el panel y usa el modelo y la fecha para nombrar las capturas. La señal USB de iOS no se guarda como video. En el modo de capturas periódicas se elimina cada PNG temporal después de leerlo. Para transmitir en Android, copia temporalmente el servidor de scrcpy al dispositivo y usa una conexión local mediante ADB. Al cerrar la sesión intenta retirar el archivo y la redirección de puerto.
