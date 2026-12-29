@@ -1,0 +1,183 @@
+import SwiftUI
+
+let mint = Color(red: 0.38, green: 0.93, blue: 0.77)
+let panel = Color(red: 0.098, green: 0.11, blue: 0.13)
+let muted = Color(white: 0.69)
+struct Dashboard: View {
+  @ObservedObject var model: Model
+  var sidebar: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      HStack(spacing: 10) {
+        Image(systemName: "rectangle.on.rectangle").font(.system(size: 21, weight: .bold))
+          .foregroundStyle(mint)
+        Text("Mira").font(.system(size: 23, weight: .bold, design: .rounded))
+      }.padding(.vertical, 6)
+      HStack {
+        Text("DISPOSITIVOS").tracking(1.3).font(.system(size: 10, weight: .bold))
+        Text("\(model.list.count)").font(.caption.bold()).padding(.horizontal, 6).background(
+          .white.opacity(0.08), in: Capsule())
+        Spacer()
+        Button {
+          model.scan()
+        } label: {
+          Image(systemName: "arrow.clockwise")
+        }.help("Buscar dispositivos")
+      }.foregroundStyle(muted)
+      ScrollView {
+        VStack(spacing: 7) {
+          if model.list.isEmpty { Text("Sin dispositivos").foregroundStyle(muted) }
+          ForEach(model.list) { d in
+            let chosen = model.selected == d
+            Button {
+              model.select(d)
+            } label: {
+              HStack(spacing: 10) {
+                Image(systemName: d.model.hasPrefix("TB") ? "ipad" : "iphone").font(.title2)
+                VStack(alignment: .leading, spacing: 4) {
+                  Text(d.model).font(.headline).lineLimit(1)
+                  Text(
+                    d.ready ? d.id : d.state == "unauthorized" ? "Sin autorizar" : "Desconectado"
+                  ).font(.system(size: 11, design: .monospaced)).foregroundStyle(muted).lineLimit(1)
+                    .truncationMode(.middle)
+                }
+                Spacer(minLength: 0)
+                Circle().fill(d.ready ? mint : .orange).frame(width: 7, height: 7)
+              }.padding(12).foregroundStyle(chosen ? mint : .white)
+                .background(
+                  chosen ? mint.opacity(0.095) : .clear, in: RoundedRectangle(cornerRadius: 12)
+                )
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(mint.opacity(chosen ? 0.28 : 0)))
+                .contentShape(Rectangle())
+            }.help(d.id)
+          }
+        }.padding(1)
+      }
+      Divider()
+      Button {
+        model.openFolder()
+      } label: {
+        HStack {
+          Image(systemName: "folder").foregroundStyle(mint)
+          Text("Mis capturas")
+          Spacer()
+          Image(systemName: "arrow.up.right").foregroundStyle(muted).font(.caption)
+        }
+        .padding(6).contentShape(Rectangle())
+      }.keyboardShortcut("o").help("Abrir Imágenes/Mira en Finder")
+    }.padding(17).frame(width: 238).background(panel)
+  }
+  var header: some View {
+    HStack(spacing: 14) {
+      Text(model.selected?.model ?? "Pantalla").font(.system(size: 19, weight: .semibold))
+        .lineLimit(1)
+      if !model.mode.isEmpty {
+        HStack(spacing: 6) {
+          Circle().frame(width: 6, height: 6)
+          Text(model.mode).font(.caption.weight(.semibold))
+        }.foregroundStyle(model.mode == "En vivo" ? mint : .orange).fixedSize()
+      }
+      Spacer()
+      Button {
+        model.select(model.selected)
+      } label: {
+        Image(systemName: "arrow.triangle.2.circlepath").font(.title3).padding(6)
+      }.keyboardShortcut("r").help("Reconectar video").disabled(model.selected?.ready != true)
+      Button {
+        model.capture()
+      } label: {
+        Label(model.busy ? "Guardando…" : "Capturar", systemImage: "camera.fill").font(.headline)
+          .foregroundStyle(.black).padding(.horizontal, 16).padding(.vertical, 10).background(
+            mint, in: Capsule())
+      }.keyboardShortcut("s").disabled(model.selected?.ready != true || model.busy).help(
+        "Guardar PNG a resolución original (⌘S)")
+    }.padding(.horizontal, 22).frame(height: 70)
+  }
+  var viewer: some View {
+    ZStack {
+      Canvas { context, size in
+        var dots = Path()
+        for x in stride(from: 10.0, to: size.width, by: 20) {
+          for y in stride(from: 10.0, to: size.height, by: 20) {
+            dots.addEllipse(in: CGRect(x: x, y: y, width: 1.5, height: 1.5))
+          }
+        }
+        context.fill(dots, with: .color(.white.opacity(0.09)))
+      }
+      if let frame = model.frame {
+        Image(decorative: frame, scale: 1).resizable().scaledToFit()
+          .padding(5).background(.black, in: RoundedRectangle(cornerRadius: 9))
+          .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.22)))
+          .shadow(color: .black.opacity(0.45), radius: 14, y: 6).padding(22)
+      } else if model.selected?.ready == true && model.mode.isEmpty {
+        VStack(spacing: 14) {
+          ProgressView()
+          Text("Conectando…")
+        }
+      } else {
+        VStack(spacing: 14) {
+          Image(systemName: "cable.connector").font(.system(size: 40)).foregroundStyle(mint)
+          Text(
+            model.mode == "Sin señal"
+              ? "Sin señal" : model.selected == nil ? "Conectá un Android" : "Revisá la conexión"
+          ).font(.title2.bold())
+          Text(
+            !model.issue.isEmpty
+              ? model.issue
+              : model.mode == "Sin señal"
+                ? "Desbloqueá la pantalla o reconectá el cable."
+                : model.selected?.hint
+                  ?? "Activá la depuración USB y autorizá esta Mac en el dispositivo."
+          ).foregroundStyle(muted).multilineTextAlignment(.center).frame(maxWidth: 310)
+        }
+      }
+    }.background(Color(white: 0.056))
+  }
+  var body: some View {
+    HStack(spacing: 0) {
+      sidebar
+      Divider()
+      VStack(spacing: 0) {
+        header
+        Divider()
+        viewer
+        Divider()
+        HStack(spacing: 9) {
+          if !model.message.isEmpty {
+            Text(model.message).lineLimit(1)
+            if let url = model.last {
+              Button("Ver en Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                .foregroundStyle(mint)
+            }
+          } else if let d = model.selected, d.ready {
+            Image(systemName: d.link == "USB" ? "cable.connector" : "network")
+            Text(d.link)
+            if let frame = model.frame { Text("·  Vista de \(frame.width) × \(frame.height) px") }
+            Spacer()
+            Text("PNG original   ⌘S")
+          } else {
+            Text("Detección automática")
+          }
+        }.font(.system(size: 12)).foregroundStyle(muted).padding(.horizontal, 22).frame(
+          maxWidth: .infinity, alignment: .leading
+        ).frame(height: 40)
+      }
+    }.frame(minWidth: 780, minHeight: 510).buttonStyle(.plain).background(Color(white: 0.085))
+      .preferredColorScheme(.dark)
+  }
+}
+
+final class Delegate: NSObject, NSApplicationDelegate {
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    NSApp.activate(ignoringOtherApps: true)
+    Model.shared.start()
+  }
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+  func applicationWillTerminate(_ notification: Notification) { Model.shared.finish() }
+}
+@main struct MiraApp: App {
+  @NSApplicationDelegateAdaptor(Delegate.self) var delegate
+  var body: some Scene {
+    Window("Mira", id: "main") { Dashboard(model: .shared) }
+      .defaultSize(width: 1100, height: 720).windowStyle(.hiddenTitleBar)
+  }
+}
