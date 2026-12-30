@@ -10,7 +10,7 @@ Abrí **Stream** (⌘B) para preparar una grabación. Marcá uno o varios celula
 
 Activá **Mi cámara** y permití el acceso si macOS lo solicita. Mira prioriza la cámara integrada. Arrastrá el recuadro para ubicarlo y ajustá su tamaño con el deslizador. Al salir de Stream se detiene la cámara.
 
-Con **Vista limpia** (⇧⌘B) ocultás el panel. Usá ⇧⌘5 para grabar la región de la pantalla con macOS y elegí el micrófono en Opciones si querés narrar. Volvé al panel con ⇧⌘B. Mira no graba ni transmite por Internet.
+Con **Vista limpia** (⇧⌘B) ocultás el panel. Usá ⇧⌘5 para grabar la región de la pantalla con macOS y elegí el micrófono en Opciones si querés narrar. Volvé con Esc o ⇧⌘B. También podés acercar el mouse al borde superior y pulsar **Volver al panel**. Mira no graba ni transmite por Internet.
 
 ### Componer la escena
 

@@ -153,11 +153,8 @@ struct Studio: View {
           if let session = camera.session { inset(session, in: geo.size) }
         }.coordinateSpace(name: "stage")
       }.padding(14).background(Color(white: 0.045))
-        .background {
-          if clean {
-            Button("Mostrar panel") { clean = false }
-              .keyboardShortcut("b", modifiers: [.command, .shift]).opacity(0)
-          }
+        .overlay(alignment: .top) {
+          if clean { ReturnPanel { clean = false } }
         }
     }.onExitCommand { clean = false }
       .onDisappear {
