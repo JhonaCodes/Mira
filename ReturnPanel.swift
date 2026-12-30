@@ -2,28 +2,22 @@ import SwiftUI
 
 struct ReturnPanel: View {
   let showPanel: () -> Void
-  @State private var hovering = false
-  @State private var hint = true
   @State private var monitor: Any?
 
   var body: some View {
     Button(action: showPanel) {
-      Label("Volver al panel   Esc", systemImage: "sidebar.left")
-        .font(.headline).foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 9)
-        .background(.black.opacity(0.86), in: Capsule())
-        .overlay(Capsule().strokeBorder(.white.opacity(0.35)))
+      Label("Volver al panel", systemImage: "sidebar.left")
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(mint)
+        .padding(.horizontal, 11).frame(height: 26)
+        .background(mint.opacity(0.12), in: Capsule())
+        .overlay(Capsule().strokeBorder(mint.opacity(0.38)))
+        .contentShape(Capsule())
     }
     .buttonStyle(.plain)
     .keyboardShortcut("b", modifiers: [.command, .shift])
-    .opacity(hint || hovering ? 1 : 0)
-    .allowsHitTesting(hint || hovering)
-    .padding(.top, 6)
-    .frame(maxWidth: .infinity, minHeight: 60)
-    .background(PointerArea(hovering: $hovering))
-    .task {
-      try? await Task.sleep(for: .seconds(2))
-      hint = false
-    }
+    .padding(.leading, 14)
+    .padding(.top, 4)
     .onAppear {
       guard monitor == nil else { return }
       monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -39,30 +33,4 @@ struct ReturnPanel: View {
       monitor = nil
     }
   }
-}
-
-private struct PointerArea: NSViewRepresentable {
-  @Binding var hovering: Bool
-  final class Region: NSView {
-    var changed: (Bool) -> Void = { _ in }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    override func updateTrackingAreas() {
-      super.updateTrackingAreas()
-      for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
-      addTrackingArea(
-        NSTrackingArea(
-          rect: .zero,
-          options: [.activeInKeyWindow, .inVisibleRect, .mouseEnteredAndExited, .mouseMoved],
-          owner: self))
-    }
-    override func mouseEntered(with event: NSEvent) { changed(true) }
-    override func mouseMoved(with event: NSEvent) { changed(true) }
-    override func mouseExited(with event: NSEvent) { changed(false) }
-  }
-  func makeNSView(context: Context) -> Region {
-    let view = Region()
-    view.changed = { value in if hovering != value { hovering = value } }
-    return view
-  }
-  func updateNSView(_ view: Region, context: Context) {}
 }

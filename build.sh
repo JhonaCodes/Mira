@@ -15,8 +15,8 @@ cat > "$app/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>io.github.mira.androidviewer</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Mira</string>
-<key>CFBundleShortVersionString</key><string>1.6.1</string>
-<key>CFBundleVersion</key><string>9</string>
+<key>CFBundleShortVersionString</key><string>1.6.2</string>
+<key>CFBundleVersion</key><string>10</string>
 <key>CFBundleDevelopmentRegion</key><string>es</string>
 <key>NSCameraUsageDescription</key><string>Mira muestra tu cámara en Stream cuando la activás y usa la entrada USB para ver la pantalla del iPhone o iPad.</string>
 <key>NSHighResolutionCapable</key><true/>

@@ -153,7 +153,7 @@ struct Studio: View {
           if let session = camera.session { inset(session, in: geo.size) }
         }.coordinateSpace(name: "stage")
       }.padding(14).background(Color(white: 0.045))
-        .overlay(alignment: .top) {
+        .safeAreaInset(edge: .top, alignment: .leading, spacing: 0) {
           if clean { ReturnPanel { clean = false } }
         }
     }.onExitCommand { clean = false }
@@ -281,7 +281,7 @@ struct Studio: View {
           }
         }.padding(2)
       }
-      Text("Grabá con ⇧⌘5 en tu Mac. Para volver al panel, usá Esc o ⇧⌘B.")
+      Text("Grabá con ⇧⌘5 en tu Mac. En vista limpia, hacé clic en «Volver al panel» arriba a la izquierda.")
         .font(.callout).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
       Button {
         editing = false
