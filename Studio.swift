@@ -85,7 +85,19 @@ private struct CameraPreview: NSViewRepresentable {
 private struct StudioPhone: View {
   @ObservedObject var feed: Feed
   let model: Model
+  let stage: CGSize
+  let cell: CGRect
+  @Binding var placement: Placement
+  let editing: Bool
   var body: some View {
+    let aspect =
+      feed.frame.map { CGSize(width: $0.width, height: $0.height) } ?? CGSize(width: 9, height: 19)
+    let base = AVMakeRect(aspectRatio: aspect, insideRect: cell)
+    Movable(stage: stage, base: base, placement: $placement, editing: editing) {
+      screen
+    }
+  }
+  @ViewBuilder var screen: some View {
     if let frame = feed.frame {
       Image(decorative: frame, scale: 1).resizable().scaledToFit()
         .overlay { TouchSurface(feed: feed, frame: frame, model: model) }
@@ -102,6 +114,9 @@ private struct StudioPhone: View {
 struct Studio: View {
   @ObservedObject var model: Model
   @StateObject private var camera = FaceCamera()
+  @StateObject private var board = SceneBoard()
+  @State private var placements: [String: Placement] = [:]
+  @State private var editing = false
   @State private var clean = false
   @State private var scale = 0.27
   @State private var anchor = CGPoint(x: 1, y: 1)
@@ -117,16 +132,23 @@ struct Studio: View {
           LinearGradient(
             colors: [Color(red: 0.065, green: 0.135, blue: 0.16), Color(white: 0.045)],
             startPoint: .topLeading, endPoint: .bottomTrailing)
-          if devices.isEmpty && !clean {
+          if devices.isEmpty && board.items.isEmpty && !clean {
             Label("Elegí los celulares que querés mostrar", systemImage: "iphone")
               .foregroundStyle(muted)
           }
           ForEach(Array(devices.enumerated()), id: \.element.id) { index, device in
             if let feed = model.feeds[device.id] {
-              StudioPhone(feed: feed, model: model)
-                .frame(width: grid.width, height: grid.height)
-                .position(grid.center(index, count: devices.count))
+              let center = grid.center(index, count: devices.count)
+              let cell = CGRect(
+                x: center.x - grid.width / 2, y: center.y - grid.height / 2, width: grid.width,
+                height: grid.height)
+              StudioPhone(
+                feed: feed, model: model, stage: geo.size, cell: cell,
+                placement: position(for: device.id), editing: editing && !clean)
             }
+          }
+          ForEach(board.items) { item in
+            ItemView(item: item, stage: geo.size, editing: editing && !clean)
           }
           if let session = camera.session { inset(session, in: geo.size) }
         }.coordinateSpace(name: "stage")
@@ -138,7 +160,14 @@ struct Studio: View {
           }
         }
     }.onExitCommand { clean = false }
-      .onDisappear { camera.setEnabled(false) }
+      .onDisappear {
+        camera.setEnabled(false)
+        board.close()
+      }
+  }
+
+  private func position(for id: String) -> Binding<Placement> {
+    Binding(get: { placements[id] ?? Placement() }, set: { placements[id] = $0 })
   }
 
   private var settings: some View {
@@ -149,8 +178,22 @@ struct Studio: View {
         Label("Volver a Mira", systemImage: "chevron.left").foregroundStyle(muted)
       }.keyboardShortcut("b")
       Label("Stream", systemImage: "video.fill").font(.title.bold()).foregroundStyle(mint)
+      Button {
+        editing.toggle()
+      } label: {
+        Label(
+          editing ? "Listo · Controlar" : "Editar posición",
+          systemImage: editing ? "checkmark" : "move.3d"
+        )
+        .frame(maxWidth: .infinity).padding(9).foregroundStyle(editing ? Color.black : mint)
+        .background(editing ? mint : mint.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
+      }.keyboardShortcut("l")
       ScrollView {
         VStack(alignment: .leading, spacing: 12) {
+          if editing {
+            Text("Arrastrá cada elemento. Ajustá el tamaño con su deslizador.").font(.callout)
+              .foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+          }
           Text("PANTALLAS · \(model.sources.count)").tracking(1).font(.caption.bold())
             .foregroundStyle(muted)
           if model.list.isEmpty { Text("Conectá un celular").foregroundStyle(muted) }
@@ -169,9 +212,59 @@ struct Studio: View {
                 in: RoundedRectangle(cornerRadius: 9)
               ).contentShape(Rectangle())
             }.disabled(!device.ready).help(device.id)
+            if active && editing {
+              HStack {
+                ForEach(0..<3, id: \.self) { i in
+                  Button {
+                    placements[device.id, default: Placement()].anchor = CGPoint(
+                      x: CGFloat(i) / 2, y: 0.5)
+                  } label: {
+                    Text(["Izq.", "Centro", "Der."][i]).font(.callout).frame(maxWidth: .infinity)
+                      .padding(.vertical, 5).background(
+                        mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+                  }
+                }
+              }
+              HStack {
+                Slider(value: position(for: device.id).scale, in: 0.2...1).tint(
+                  mint
+                ).accessibilityLabel("Tamaño de " + device.model)
+                Button {
+                  placements[device.id] = nil
+                } label: {
+                  Image(systemName: "arrow.counterclockwise")
+                }.help("Restablecer posición y tamaño")
+              }
+            }
             if device.apple, let feed = model.feeds[device.id] {
               AppleInputButton(input: feed.appleInput)
             }
+          }
+          Divider()
+          Text("CONTENIDO").tracking(1).font(.caption.bold()).foregroundStyle(muted)
+          Button {
+            editing = true
+            board.addFiles()
+          } label: {
+            Label("Imagen o video", systemImage: "photo.on.rectangle")
+          }
+          Button {
+            editing = true
+            board.pick()
+          } label: {
+            Label("Ventana o juego", systemImage: "macwindow.badge.plus")
+          }
+          if !board.error.isEmpty { Text(board.error).foregroundStyle(.orange).font(.caption) }
+          ForEach(board.items) { item in
+            ItemControls(
+              item: item,
+              remove: {
+                item.stop()
+                board.items.removeAll { $0.id == item.id }
+              },
+              front: {
+                board.items = board.items.filter { $0.id != item.id } + [item]
+              })
           }
           Divider()
           Toggle("Mi cámara", isOn: Binding(get: { camera.enabled }, set: camera.setEnabled))
@@ -194,6 +287,7 @@ struct Studio: View {
       Text("Grabá con ⇧⌘5 en tu Mac. Para volver al panel, usá Esc o ⇧⌘B.")
         .font(.callout).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
       Button {
+        editing = false
         clean = true
       } label: {
         Label("Vista limpia", systemImage: "rectangle.expand.vertical").font(.headline)
@@ -225,6 +319,7 @@ struct Studio: View {
           .updating($translation) { value, state, _ in state = value.translation }
           .onEnded { anchor = moved($0.translation) }
       )
+      .allowsHitTesting(!clean)
       .position(x: 12 + w / 2 + dx * point.x, y: 12 + h / 2 + dy * point.y)
   }
 }

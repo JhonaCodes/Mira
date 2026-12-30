@@ -12,6 +12,14 @@ Activá **Mi cámara** y permití el acceso si macOS lo solicita. Mira prioriza 
 
 Con **Vista limpia** (⇧⌘B) ocultás el panel. Usá ⇧⌘5 para grabar la región de la pantalla con macOS y elegí el micrófono en Opciones si querés narrar. Volvé al panel con ⇧⌘B. Mira no graba ni transmite por Internet.
 
+### Componer la escena
+
+- Pulsá **Editar posición** (⌘L). Arrastrá cada celular, elegí **Izq.**, **Centro** o **Der.** y usá el deslizador para ajustar su tamaño. La flecha circular restaura la ubicación automática.
+- **Imagen o video** permite elegir varios archivos locales. Los videos se repiten y empiezan silenciados. Podés pausarlos o activar su sonido desde el panel.
+- **Ventana o juego** abre el selector de macOS. Elegí una ventana abierta de Terminal, un navegador o un juego en modo ventana. Mira muestra la imagen en vivo sin audio. Para jugar o escribir, usá la ventana original. El contenido protegido puede aparecer negro.
+- Arrastrá el contenido mientras editás. Cada elemento tiene controles de tamaño, orden y eliminación. La cámara queda encima.
+- Elegí **Listo · Controlar** para volver a interactuar con los celulares, o **Vista limpia** para ocultar el panel. La escena se conserva mientras sigas en Stream y se descarta al salir con **Volver a Mira**.
+
 ## Cuadrícula
 
 Con varios equipos conectados, Mira abre una cuadrícula de celdas iguales. El número de filas y columnas se ajusta al tamaño de la ventana y al número de dispositivos. Cada pantalla mantiene su proporción original.
