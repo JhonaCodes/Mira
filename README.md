@@ -4,6 +4,14 @@
 
 Visor de Android y iPhone para macOS hecho en SwiftUI. Detecta los dispositivos disponibles mediante ADB y las herramientas de Xcode y muestra sus pantallas simultáneamente o de forma individual. Guarda capturas PNG a resolución original. No requiere Android Studio.
 
+## Stream
+
+Abrí **Stream** (⌘B) para preparar una grabación. Marcá uno o varios celulares en el panel. Las pantallas se distribuyen en partes iguales y siguen respondiendo al mouse. Para controlar un iPhone, activá MiraTouch antes de ocultar el panel.
+
+Activá **Mi cámara** y permití el acceso si macOS lo solicita. Mira prioriza la cámara integrada. Arrastrá el recuadro para ubicarlo y ajustá su tamaño con el deslizador. Al salir de Stream se detiene la cámara.
+
+Con **Vista limpia** (⇧⌘B) ocultás el panel. Usá ⇧⌘5 para grabar la región de la pantalla con macOS y elegí el micrófono en Opciones si querés narrar. Volvé al panel con ⇧⌘B. Mira no graba ni transmite por Internet.
+
 ## Cuadrícula
 
 Con varios equipos conectados, Mira abre una cuadrícula de celdas iguales. El número de filas y columnas se ajusta al tamaño de la ventana y al número de dispositivos. Cada pantalla mantiene su proporción original.

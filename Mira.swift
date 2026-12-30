@@ -28,6 +28,17 @@ struct Dashboard: View {
           )
           .contentShape(Rectangle())
       }.keyboardShortcut("g").help("Alternar entre cuadrícula y pantalla individual")
+      Button {
+        model.enterStudio()
+      } label: {
+        HStack {
+          Image(systemName: "video.fill").foregroundStyle(mint)
+          Text("Stream").fontWeight(.medium)
+          Spacer()
+          Text("⌘B").font(.caption).foregroundStyle(muted)
+        }.padding(11).background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+          .contentShape(Rectangle())
+      }.keyboardShortcut("b")
       HStack {
         Text("DISPOSITIVOS").tracking(1.3).font(.system(size: 10, weight: .bold))
         Text("\(model.list.count)").font(.caption.bold()).padding(.horizontal, 6).background(
@@ -201,6 +212,16 @@ struct Dashboard: View {
     }.background(Color(white: 0.056))
   }
   var body: some View {
+    Group {
+      if model.streamIDs != nil {
+        Studio(model: model)
+      } else {
+        dashboard
+      }
+    }.frame(minWidth: 780, minHeight: 510).buttonStyle(.plain).background(Color(white: 0.085))
+      .preferredColorScheme(.dark)
+  }
+  var dashboard: some View {
     HStack(spacing: 0) {
       sidebar
       Divider()
@@ -240,8 +261,7 @@ struct Dashboard: View {
           maxWidth: .infinity, alignment: .leading
         ).frame(height: 40)
       }
-    }.frame(minWidth: 780, minHeight: 510).buttonStyle(.plain).background(Color(white: 0.085))
-      .preferredColorScheme(.dark)
+    }
   }
 }
 

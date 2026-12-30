@@ -104,6 +104,29 @@ final class Model: ObservableObject {
   @Published var last: URL?
   @Published private(set) var grid = true
   @Published private(set) var feeds = [String: Feed]()
+  @Published private(set) var streamIDs: Set<String>?
+  var sources: [Device] {
+    list.filter { $0.ready && streamIDs?.contains($0.id) == true }
+  }
+
+  func enterStudio() {
+    initializedView = true
+    streamIDs = Set([selected].compactMap { $0?.ready == true ? $0?.id : nil })
+    select(sources.first)
+  }
+
+  func toggleSource(_ device: Device) {
+    guard var ids = streamIDs, device.ready else { return }
+    if !ids.insert(device.id).inserted { ids.remove(device.id) }
+    streamIDs = ids
+    select(ids.contains(device.id) ? device : sources.first)
+  }
+
+  func leaveStudio() {
+    streamIDs = nil
+    select(selected ?? list.first(where: { $0.ready }) ?? list.first)
+  }
+
   private weak var selectedFeed: Feed?
   private var initializedView = false
   private let jobs = DispatchGroup()
@@ -146,6 +169,11 @@ final class Model: ObservableObject {
           self.grid = devices.count > 1
           self.initializedView = devices.count > 1
         }
+        if let ids = self.streamIDs {
+          self.streamIDs = ids.intersection(devices.filter { $0.ready }.map(\.id))
+          self.select(self.sources.first { $0.id == self.selected?.id } ?? self.sources.first)
+          return
+        }
         let current = devices.first { $0.id == self.selected?.id }
         let next = current ?? devices.first { $0.ready } ?? devices.first
         self.select(next)
@@ -187,13 +215,13 @@ final class Model: ObservableObject {
   }
 
   private func refresh() {
-    if !grid { frame = selectedFeed?.frame } else if frame != nil { frame = nil }
+    if streamIDs == nil && !grid { frame = selectedFeed?.frame } else if frame != nil { frame = nil }
     let label = selectedFeed?.mode ?? ""
     if mode != label { mode = label }
   }
 
   private func synchronize() {
-    let wanted = list.filter { $0.ready && (grid || $0 == selected) }
+    let wanted = streamIDs != nil ? sources : list.filter { $0.ready && (grid || $0 == selected) }
     for (key, feed) in feeds where !wanted.contains(feed.device) {
       feed.appleInput.stop()
       feed.session.stop()
